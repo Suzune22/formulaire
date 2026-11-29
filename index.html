@@ -1056,6 +1056,13 @@
       ? 'Commencée le ' + new Date(starts[starts.length - 1]).toLocaleDateString('fr-FR', { day:'numeric', month:'long', year:'numeric' }) + '. '
       : '';
     info += st.registrationsClosed ? 'Le formulaire affiche « Inscriptions fermées ».' : 'Le formulaire accepte les inscriptions.';
+    if (wave > 1){
+      var carried = admin.students.filter(function(s){
+        return M.isFilleul(s) && isCarriedOver(s) && !admin.pairs.some(function(p){ return String(p.filleulId) === String(s.id); });
+      }).length;
+      if (carried) info += ' ' + carried + ' filleul·e' + (carried > 1 ? 's' : '') + ' des vagues précédentes, encore sans binôme, ' +
+        (carried > 1 ? 'sont reporté·es' : 'est reporté·e') + ' dans cette vague et ' + (carried > 1 ? 'seront prioritaires' : 'sera prioritaire') + '.';
+    }
     $('waveInfo').textContent = info;
     $('newWaveBtn').textContent = 'Démarrer la vague ' + (wave + 1);
     var filter = $('waveFilter'), keep = filter.value;
@@ -1128,7 +1135,7 @@
 
     var wf = Number($('waveFilter').value) || 0;
     var multiWave = currentWaveOf(admin.savedSettings) > 1;
-    var inWave = function(s){ return !wf || waveOf(s.createdAt, admin.savedSettings) === wf; };
+    var inWave = function(s){ return !wf || effectiveWave(s) === wf; };
     var pairsShown = pairs.filter(function(pr){
       return (!wf || waveOf(pr.createdAt, admin.savedSettings) === wf) &&
         (matchesSearch(byId(pr.parrainId), q.trim()) || matchesSearch(byId(pr.filleulId), q.trim()));
@@ -1190,7 +1197,7 @@
           : isP ? 'Parrain · ' + escapeHtml(s.level) + capTxt
           : 'Filleul·e · ' + escapeHtml(s.level || 'L1');
         if (M.isFilleul(s) && !matched[s.id]) roleTxt += '<div class="sub">Sans parrain</div>';
-        return '<tr><td>'+escapeHtml(fullName(s))+(multiWave ? waveChip(s.createdAt) : '')+(s.notes ? '<div class="sub">'+escapeHtml(s.notes)+'</div>' : '')+'</td>' +
+        return '<tr><td>'+escapeHtml(fullName(s))+(multiWave ? studentWaveChip(s) : '')+(s.notes ? '<div class="sub">'+escapeHtml(s.notes)+'</div>' : '')+'</td>' +
           '<td><span class="role-dot" style="background:var(--'+(isP?'parrain':'filleul')+')"></span>'+roleTxt+'</td>' +
           '<td>'+escapeHtml(s.residence)+'</td>' +
           '<td>'+escapeHtml(origin(s))+'<div class="sub">'+escapeHtml(schooling(s))+'</div><div class="sub">'+escapeHtml((s.languages||[]).join(', '))+'</div></td>' +
@@ -1219,6 +1226,26 @@
     return items.length ? '<div class="why">' + items.join('') + '</div>' : '';
   }
 
+  // Vague « effective » d'un·e inscrit·e : un·e filleul·e resté·e sans parrain est
+  // reporté·e dans la vague en cours, et un·e filleul·e associé·e plus tard compte
+  // dans la vague où son binôme a été formé.
+  function effectiveWave(s){
+    var st = admin.savedSettings;
+    var w = waveOf(s.createdAt, st);
+    if (!M.isFilleul(s)) return w;
+    var pair = admin.pairs.filter(function(p){ return String(p.filleulId) === String(s.id) && byId(p.parrainId); })[0];
+    return Math.max(w, pair ? waveOf(pair.createdAt, st) : currentWaveOf(st));
+  }
+  function isCarriedOver(s){ return effectiveWave(s) > waveOf(s.createdAt, admin.savedSettings); }
+
+  // Étiquette de vague d'un·e inscrit·e : « Vague 1 → 2 » pour un·e reporté·e.
+  function studentWaveChip(s){
+    var from = waveOf(s.createdAt, admin.savedSettings), to = effectiveWave(s);
+    var now = currentWaveOf(admin.savedSettings);
+    if (to === from) return waveChip(s.createdAt);
+    return ' <span class="wave-chip' + (to < now ? ' old' : '') + '" title="Inscrit·e en vague ' + from + ', sans binôme : reporté·e en vague ' + to + '">Vague ' + from + ' → ' + to + '</span>';
+  }
+
   // Petite étiquette « Vague 2 » ; la vague en cours est mise en valeur.
   function waveChip(date, prefix){
     var w = waveOf(date, admin.savedSettings);
@@ -1239,6 +1266,7 @@
     var previous = admin.pairs;
     admin.pairs = pairs;
     renderAdmin();
+    renderWaves();
     return store.savePairs(pairs).catch(function(err){
       admin.pairs = previous;
       renderAdmin();
@@ -1251,11 +1279,22 @@
   }
 
   function runBot(reset){
-    var r = M.matchAll(admin.students, admin.pairs, criteriaSettings(), { reset: reset, extraSlots: extraSlots() });
+    // Priorité aux filleul·es qui attendent depuis une vague précédente.
+    var priority = {}, waiting = 0;
+    if (!reset) admin.students.forEach(function(s){
+      if (M.isFilleul(s) && isCarriedOver(s) && !admin.pairs.some(function(p){ return String(p.filleulId) === String(s.id); })){
+        priority[s.id] = true; waiting++;
+      }
+    });
+    var r = M.matchAll(admin.students, admin.pairs, criteriaSettings(), { reset: reset, extraSlots: extraSlots(), priority: priority });
+    var placedWaiting = r.added.filter(function(a){ return priority[a.filleulId]; }).length;
     var base = reset ? [] : admin.pairs;
     var added = r.added.map(function(a){ return newPair(a.parrainId, a.filleulId, a.score); });
     var extras = r.added.filter(function(a){ return a.extra; }).length;
     var msg = 'Le bot a formé ' + added.length + (added.length > 1 ? ' binômes' : ' binôme') + '.';
+    if (placedWaiting){
+      msg += ' Dont ' + placedWaiting + ' pour des filleul·es reporté·es d\'une vague précédente (traité·es en priorité).';
+    }
     if (extras){
       msg += ' Dont ' + extras + ' grâce aux places de renfort (parrains qui reçoivent plus de filleul·es que prévu).';
     }

@@ -21,6 +21,8 @@ Dans l'onglet Organisateurs, le bloc **Vague d'inscription en cours** permet de 
 
 Chaque inscrit et chaque binôme porte une étiquette « Vague 1 », « Vague 2 »… (déduite de sa date), et un filtre par vague s'ajoute à côté de la recherche. Pour une nouvelle vague, **Lancer le bot** garde les binômes déjà formés et n'associe que les nouveaux : les filleul·es de la nouvelle vague peuvent recevoir un parrain de la vague précédente qui a encore de la place (ou en renfort), et les nouveaux parrains peuvent prendre les filleul·es restés seuls. Les étiquettes « Binôme · Vague 2 » indiquent à qui envoyer les messages WhatsApp.
 
+Les filleul·es d'une vague précédente restés **sans binôme sont reportés** dans la vague en cours : ils portent l'étiquette « Vague 1 → 2 », apparaissent dans le filtre de la vague 2, et le bot les **sert en priorité** s'il manque des places.
+
 ## Le bot d'appariement
 
 Tous les étudiants sont dans la même université et la même filière. Le bot les associe donc selon ces critères :
