@@ -12,6 +12,10 @@ Un formulaire d'inscription et un bot qui forment les binômes de parrainage ent
 - **Onglet Organisateurs** (`index.html#binomes`) : l'espace des organisateurs. Une barre de recherche filtre les binômes et les inscrits par nom ou par numéro de téléphone. On y trouve les réglages du bot, le nom de l'université et de la filière affichés sur le formulaire, et la liste des lycées proposés. On peut y lancer le bot, associer les étudiants à la main, retirer un inscrit et exporter en CSV. Pour chaque binôme, des boutons **WhatsApp parrain** et **WhatsApp filleul** ouvrent un message prêt à envoyer.
 - **Partager le formulaire** : affiche un QR code et le lien direct vers l'inscription.
 
+## Une seule inscription par personne
+
+Le script Google refuse une inscription si **le numéro WhatsApp, le nom et les prénoms** (dans n'importe quel ordre, sans tenir compte des accents ni des majuscules), **l'email ou le matricule** sont déjà enregistrés. Sur l'appareil qui a servi à s'inscrire, le formulaire affiche aussi « Tu es déjà inscrit·e », avec un bouton pour inscrire quelqu'un d'autre. Les doublons enregistrés avant ce contrôle sont marqués « Doublon ? » dans l'onglet Organisateurs.
+
 ## Vagues d'inscription
 
 Dans l'onglet Organisateurs, le bloc **Vague d'inscription en cours** permet de :
@@ -19,7 +23,7 @@ Dans l'onglet Organisateurs, le bloc **Vague d'inscription en cours** permet de 
 - **démarrer une nouvelle vague** (par exemple pour les étudiants qui ne s'étaient pas inscrits) : les inscriptions se rouvrent et le formulaire affiche « 2e vague » ;
 - **ouvrir ou fermer les inscriptions** : fermées, le formulaire affiche « Inscriptions fermées » et le script Google refuse les nouvelles inscriptions.
 
-Chaque inscrit et chaque binôme porte une étiquette « Vague 1 », « Vague 2 »… (déduite de sa date), et un filtre par vague s'ajoute à côté de la recherche. Pour une nouvelle vague, **Lancer le bot** garde les binômes déjà formés et n'associe que les nouveaux : les filleul·es de la nouvelle vague peuvent recevoir un parrain de la vague précédente qui a encore de la place (ou en renfort), et les nouveaux parrains peuvent prendre les filleul·es restés seuls. Les étiquettes « Binôme · Vague 2 » indiquent à qui envoyer les messages WhatsApp.
+Chaque inscrit et chaque binôme porte une étiquette de couleur « Vague 1 » (vert), « Vague 2 » (doré)… (déduite de sa date), dans toutes les listes, le menu « Associer à » et l'export CSV, et un filtre par vague s'ajoute à côté de la recherche. Pour une nouvelle vague, **Lancer le bot** garde les binômes déjà formés et n'associe que les nouveaux : les filleul·es de la nouvelle vague peuvent recevoir un parrain de la vague précédente qui a encore de la place (ou en renfort), et les nouveaux parrains peuvent prendre les filleul·es restés seuls. Les étiquettes « Binôme · Vague 2 » indiquent à qui envoyer les messages WhatsApp.
 
 Les filleul·es d'une vague précédente restés **sans binôme sont reportés** dans la vague en cours : ils portent l'étiquette « Vague 1 → 2 », apparaissent dans le filtre de la vague 2, et le bot les **sert en priorité** s'il manque des places.
 

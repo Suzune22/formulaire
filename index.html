@@ -244,7 +244,11 @@
   }
   .wave-chip{ font-size:.65rem; padding:2px 7px; margin-left:4px; white-space:nowrap; }
   .score .wave-chip{ display:table; margin:5px 0 0; }
-  .wave-chip.old{ background:var(--surface-2); color:var(--ink-soft); }
+  .wave-chip.w1{ background:var(--accent-2); color:var(--surface); }
+  .wave-chip.w2{ background:var(--accent); color:var(--accent-ink); }
+  .wave-chip.w3{ background:var(--danger); color:var(--surface); }
+  .wave-chip.dup{ background:transparent; color:var(--danger); border:1px solid var(--danger); }
+  .who .nm .wave-chip{ vertical-align:2px; }
   .admin-search svg{ position:absolute; left:14px; top:50%; transform:translateY(-50%); color:var(--ink-soft); }
   .admin-search input{
     flex:1; min-width:0; width:100%; font:inherit; font-size:.95rem; padding:11px 14px 11px 40px; border-radius:999px;
@@ -319,6 +323,14 @@
       <div id="closedWrap" class="success" hidden>
         <h2>Inscriptions fermées</h2>
         <p>Les inscriptions au parrainage sont closes pour le moment. Si tu es déjà inscrit·e, retrouve ton binôme dans l'onglet <strong>Résultats</strong>.</p>
+      </div>
+      <div id="alreadyWrap" class="success" hidden>
+        <h2>Tu es déjà inscrit·e</h2>
+        <p id="alreadyMsg"></p>
+        <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+          <button class="btn primary" type="button" id="alreadyResultsBtn">Voir mon binôme</button>
+          <button class="btn" type="button" id="alreadyOtherBtn">Inscrire une autre personne</button>
+        </div>
       </div>
       <div id="formWrap">
         <h2>Inscription au parrainage <span class="wave-badge" id="waveBadge" hidden></span></h2>
@@ -536,6 +548,7 @@
         <button class="btn danger" id="resetBtn" type="button">Dissoudre tous les binômes</button>
       </div>
       <div class="banner ok" id="botResult" hidden></div>
+      <div class="banner err" id="dupBanner" hidden></div>
 
       <div class="admin-search">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
@@ -595,6 +608,7 @@
   var LEVELS = { filleul:['L1','L2'], parrain:['L2','L3','M1','M2'], both:['L2','L3','M1'] };
 
   var LOCAL_KEY = 'parrainage-abidjan-v1';
+  var DONE_KEY = 'parrainage-deja-inscrit';
   var ADMIN_KEY_STORE = 'parrainage-admin-key';
   var M = window.Matching;
   // Si le navigateur a gardé une ancienne copie du bot, on le signale au lieu de planter.
@@ -674,6 +688,24 @@
     return writeLocal(db) ? Promise.resolve() : Promise.reject(new Error('le stockage du navigateur est indisponible'));
   }
 
+  // Une seule inscription par personne : même numéro, même nom et prénoms (dans
+  // n'importe quel ordre, sans accents), même email ou même matricule.
+  // La même règle est appliquée par le script Google (duplicateOf_).
+  function nameKey(s){ return M.norm((s.lastName || '') + ' ' + (s.firstName || '')).split(' ').filter(Boolean).sort().join(' '); }
+  function emailKey(s){ return String(s.email || '').trim().toLowerCase(); }
+  function idKey(s){ return String(s.studentId || '').replace(/\s+/g, '').toLowerCase(); }
+  function duplicateMessage(s, students){
+    var end = ' Une seule inscription par personne. Pour être à la fois filleul·e et parrain, choisis « Les deux ». En cas d\'erreur, contacte les organisateurs.';
+    for (var i = 0; i < students.length; i++){
+      var x = students[i];
+      if (x.phone && x.phone === s.phone) return 'Ce numéro WhatsApp est déjà inscrit.' + end;
+      if (nameKey(s) && nameKey(x) === nameKey(s)) return 'Une personne avec ce nom et ces prénoms est déjà inscrite.' + end;
+      if (emailKey(s) && emailKey(x) === emailKey(s)) return 'Cette adresse email est déjà inscrite.' + end;
+      if (idKey(s) && idKey(x) === idKey(s)) return 'Ce matricule est déjà inscrit.' + end;
+    }
+    return '';
+  }
+
   var store = {
     config: function(){
       if (!API_URL) return Promise.resolve(readLocal().settings || {});
@@ -681,8 +713,8 @@
     },
     register: function(student){
       if (!API_URL){
-        var dup = readLocal().students.some(function(s){ return s.phone === student.phone; });
-        if (dup) return Promise.reject(new Error('Ce numéro WhatsApp est déjà inscrit. Pour être à la fois filleul·e et parrain, choisis « Les deux » en une seule inscription.'));
+        var dup = duplicateMessage(student, readLocal().students);
+        if (dup) return Promise.reject(new Error(dup));
         student.id = uid();
         student.createdAt = new Date().toISOString();
         return localWrite(function(db){ db.students.push(student); });
@@ -773,7 +805,8 @@
     $('waveBadge').textContent = ordinal(wave) + ' vague';
     var closed = !!settings.registrationsClosed;
     $('closedWrap').hidden = !closed;
-    $('formWrap').hidden = closed;
+    $('formWrap').hidden = closed || !$('alreadyWrap').hidden;
+    if (closed) $('alreadyWrap').hidden = true;
     if (closed) $('successWrap').hidden = true;
     var bits = [settings.program, settings.university].filter(Boolean);
     $('subtitle').textContent = (bits.length ? bits.join(' · ') + ' — ' : '') + CAMPUS;
@@ -829,6 +862,7 @@
     btn.disabled = true;
     btn.innerHTML = '<span class="spinner"></span> Envoi…';
     store.register(data).then(function(){
+      try { localStorage.setItem(DONE_KEY, JSON.stringify({ name: data.firstName + ' ' + data.lastName, at: new Date().toISOString() })); } catch(e){}
       $('formWrap').hidden = true;
       $('successWrap').hidden = false;
       $('successMsg').textContent = role === 'parrain'
@@ -844,6 +878,26 @@
       btn.disabled = false;
       btn.textContent = 'Envoyer mon inscription';
     });
+  });
+
+  // Cet appareil a déjà servi à une inscription : on le rappelle avant de montrer le formulaire.
+  (function(){
+    var done = null;
+    try { done = JSON.parse(localStorage.getItem(DONE_KEY) || 'null'); } catch(e){}
+    if (!done) return;
+    $('alreadyMsg').textContent = (done.name ? done.name + ', tu' : 'Tu') + ' t\'es inscrit·e depuis cet appareil le ' +
+      new Date(done.at).toLocaleDateString('fr-FR', { day:'numeric', month:'long' }) +
+      '. Chaque personne ne peut s\'inscrire qu\'une seule fois : une deuxième inscription serait refusée.';
+    $('alreadyWrap').hidden = false;
+    $('formWrap').hidden = true;
+  })();
+  $('alreadyResultsBtn').addEventListener('click', function(){ showTab('resultats'); });
+  $('alreadyOtherBtn').addEventListener('click', function(){
+    $('alreadyWrap').hidden = true;
+    $('formWrap').hidden = false;
+    form.reset();
+    syncRole();
+    $('f-lastName').focus();
   });
 
   $('againBtn').addEventListener('click', function(){
@@ -1107,7 +1161,38 @@
       : '<p class="muted">Aucun résultat pour cette vague.</p>';
   }
 
+  // Repère les inscriptions qui se ressemblent (même numéro, nom, email ou matricule).
+  var dupInfo = {};
+  function computeDuplicates(){
+    dupInfo = {};
+    var buckets = {};
+    admin.students.forEach(function(s){
+      [['numéro', s.phone], ['nom', nameKey(s)], ['email', emailKey(s)], ['matricule', idKey(s)]].forEach(function(k){
+        if (!k[1]) return;
+        var key = k[0] + '|' + k[1];
+        (buckets[key] = buckets[key] || []).push(s);
+      });
+    });
+    Object.keys(buckets).forEach(function(key){
+      var list = buckets[key];
+      if (list.length < 2) return;
+      list.forEach(function(s){
+        dupInfo[s.id] = dupInfo[s.id] || [];
+        if (dupInfo[s.id].indexOf(key.split('|')[0]) === -1) dupInfo[s.id].push(key.split('|')[0]);
+      });
+    });
+  }
+  function dupChip(s){
+    var why = dupInfo[s.id];
+    return why ? ' <span class="wave-chip dup" title="Même ' + escapeHtml(why.join(', ')) + ' qu\'une autre inscription">Doublon ? (' + escapeHtml(why.join(', ')) + ')</span>' : '';
+  }
+
   function renderAdmin(){
+    computeDuplicates();
+    var nDup = Object.keys(dupInfo).length;
+    $('dupBanner').hidden = !nDup;
+    $('dupBanner').textContent = nDup ? nDup + ' inscriptions semblent en double (même numéro, nom et prénoms, email ou matricule) : elles sont marquées « Doublon ? » dans la liste des inscrits. ' +
+      'Vérifie-les avec la recherche, puis retire celles en trop avec le bouton « Retirer ».' : '';
     var q = searchQuery();
     var st = criteriaSettings();
     var parrains = admin.students.filter(M.isParrain);
@@ -1173,11 +1258,12 @@
           var opts = parrains.filter(function(p){ return p.id !== f.id; }).map(function(p){ return { p:p, c:M.score(p, f, st), full: (load[p.id]||0) >= M.capacityOf(p) }; })
             .sort(function(a,b){ return (a.full - b.full) || (b.c.ok - a.c.ok) || (b.c.score - a.c.score); })
             .map(function(o){
-              var tag = o.c.ok ? o.c.score : 'incompatible : ' + o.c.blockers.join(', ');
+              var tag = o.c.ok ? 'score ' + o.c.score : 'incompatible : ' + o.c.blockers.join(', ');
               if (o.full) tag += ' · complet ' + (load[o.p.id]||0) + '/' + M.capacityOf(o.p) + ', en renfort';
+              if (multiWave) tag = waveLabel(o.p) + ' · ' + tag;
               return '<option value="'+escapeHtml(o.p.id)+'">'+escapeHtml(fullName(o.p))+' ('+escapeHtml(tag)+')</option>';
             }).join('');
-          return '<tr><td>'+escapeHtml(fullName(f))+'<div class="sub">'+escapeHtml(f.phone)+'</div></td>' +
+          return '<tr><td>'+escapeHtml(fullName(f))+(multiWave ? studentWaveChip(f) : '')+dupChip(f)+'<div class="sub">'+escapeHtml(f.phone)+'</div></td>' +
             '<td>'+escapeHtml(f.residence)+'</td>' +
             '<td>'+escapeHtml(origin(f))+'<div class="sub">'+escapeHtml(schooling(f))+'</div></td>' +
             '<td>'+(parrains.length ? '<select data-assign="'+escapeHtml(f.id)+'" aria-label="Choisir un parrain pour '+escapeHtml(fullName(f))+'"><option value="">Choisir…</option>'+opts+'</select>' : '—')+'</td></tr>';
@@ -1197,7 +1283,7 @@
           : isP ? 'Parrain · ' + escapeHtml(s.level) + capTxt
           : 'Filleul·e · ' + escapeHtml(s.level || 'L1');
         if (M.isFilleul(s) && !matched[s.id]) roleTxt += '<div class="sub">Sans parrain</div>';
-        return '<tr><td>'+escapeHtml(fullName(s))+(multiWave ? studentWaveChip(s) : '')+(s.notes ? '<div class="sub">'+escapeHtml(s.notes)+'</div>' : '')+'</td>' +
+        return '<tr><td>'+escapeHtml(fullName(s))+(multiWave ? studentWaveChip(s) : '')+dupChip(s)+(s.notes ? '<div class="sub">'+escapeHtml(s.notes)+'</div>' : '')+'</td>' +
           '<td><span class="role-dot" style="background:var(--'+(isP?'parrain':'filleul')+')"></span>'+roleTxt+'</td>' +
           '<td>'+escapeHtml(s.residence)+'</td>' +
           '<td>'+escapeHtml(origin(s))+'<div class="sub">'+escapeHtml(schooling(s))+'</div><div class="sub">'+escapeHtml((s.languages||[]).join(', '))+'</div></td>' +
@@ -1243,19 +1329,25 @@
     var from = waveOf(s.createdAt, admin.savedSettings), to = effectiveWave(s);
     var now = currentWaveOf(admin.savedSettings);
     if (to === from) return waveChip(s.createdAt);
-    return ' <span class="wave-chip' + (to < now ? ' old' : '') + '" title="Inscrit·e en vague ' + from + ', sans binôme : reporté·e en vague ' + to + '">Vague ' + from + ' → ' + to + '</span>';
+    return ' <span class="wave-chip ' + waveClass(to) + '" title="Inscrit·e en vague ' + from + ', reporté·e en vague ' + to + '">Vague ' + from + ' → ' + to + '</span>';
   }
 
-  // Petite étiquette « Vague 2 » ; la vague en cours est mise en valeur.
+  function waveClass(w){ return 'w' + Math.min(3, w); }
+  // Texte simple (menus, CSV) : « Vague 1 » ou « Vague 1 → 2 ».
+  function waveLabel(s){
+    var from = waveOf(s.createdAt, admin.savedSettings), to = effectiveWave(s);
+    return 'Vague ' + from + (to !== from ? ' → ' + to : '');
+  }
+
+  // Petite étiquette « Vague 2 », d'une couleur par vague.
   function waveChip(date, prefix){
     var w = waveOf(date, admin.savedSettings);
-    var now = currentWaveOf(admin.savedSettings);
-    return ' <span class="wave-chip' + (w < now ? ' old' : '') + '">' + (prefix ? prefix + ' · ' : '') + 'Vague ' + w + '</span>';
+    return ' <span class="wave-chip ' + waveClass(w) + '">' + (prefix ? prefix + ' · ' : '') + 'Vague ' + w + '</span>';
   }
 
   function personBlock(s, role){
     return '<div class="who '+role+'"><div class="tag">'+(role === 'parrain' ? 'Parrain · ' + escapeHtml(s.level) : 'Filleul·e · ' + escapeHtml(s.level || 'L1'))+'</div>' +
-      '<div class="nm">'+escapeHtml(fullName(s))+'</div>' +
+      '<div class="nm">'+escapeHtml(fullName(s))+(currentWaveOf(admin.savedSettings) > 1 ? studentWaveChip(s) : '')+'</div>' +
       (s.residence ? '<div class="sub">Habite à '+escapeHtml(s.residence)+'</div>' : '') +
       (origin(s) ? '<div class="sub">Origine : '+escapeHtml(origin(s))+'</div>' : '') +
       (schooling(s) ? '<div class="sub">'+escapeHtml(schooling(s))+'</div>' : '') +
@@ -1378,13 +1470,13 @@
 
   $('exportBtn').addEventListener('click', function(){
     var st = criteriaSettings();
-    var rows = [['Parrain / marraine','WhatsApp parrain','Niveau','Commune parrain','Provenance parrain','Filleul·e','WhatsApp filleul','Commune filleul','Provenance filleul','Points communs','Score','Vague']];
+    var rows = [['Parrain / marraine','WhatsApp parrain','Niveau','Commune parrain','Provenance parrain','Filleul·e','WhatsApp filleul','Commune filleul','Provenance filleul','Points communs','Score','Vague du binôme','Vague du parrain','Vague du filleul']];
     admin.pairs.filter(function(pr){ return byId(pr.parrainId) && byId(pr.filleulId); }).sort(byPairNames).forEach(function(pr){
       var p = byId(pr.parrainId), f = byId(pr.filleulId);
       if (!p || !f) return;
       var c = M.score(p, f, st);
       rows.push([fullName(p), p.phone, p.level, p.residence, origin(p), fullName(f), f.phone, f.residence, origin(f),
-        c.reasons.map(function(r){ return r.label; }).join(' / '), c.score, waveOf(pr.createdAt, admin.savedSettings)]);
+        c.reasons.map(function(r){ return r.label; }).join(' / '), c.score, waveOf(pr.createdAt, admin.savedSettings), waveLabel(p), waveLabel(f)]);
     });
     var csv = rows.map(function(r){
       return r.map(function(v){ return '"' + String(v == null ? '' : v).replace(/"/g,'""') + '"'; }).join(';');
