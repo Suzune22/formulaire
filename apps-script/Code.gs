@@ -81,10 +81,8 @@ function register_(d) {
     return { ok: false, error: 'Champs obligatoires manquants' };
   }
   if (!s.phone) return { ok: false, error: 'Numéro WhatsApp ivoirien invalide' };
-  var dup = readRows_(SHEET_STUDENTS, STUDENT_COLS).some(function (x) {
-    return x.phone === s.phone;
-  });
-  if (dup) return { ok: false, error: 'Ce numéro WhatsApp est déjà inscrit. Pour être à la fois filleul·e et parrain, choisis « Les deux » en une seule inscription.' };
+  var dup = duplicateOf_(s, readRows_(SHEET_STUDENTS, STUDENT_COLS).map(parseStudent_));
+  if (dup) return { ok: false, error: dup };
 
   sheet_(SHEET_STUDENTS, STUDENT_COLS).appendRow(STUDENT_COLS.map(function (c) { return asText_(s[c]); }));
   return { ok: true };
@@ -114,6 +112,29 @@ function lookup_(rawPhone) {
     filleuls: pairs.filter(function (x) { return x.parrainId === me.id && byId[x.filleulId]; })
       .map(function (x) { return contact(byId[x.filleulId]); })
   };
+}
+
+// Une seule inscription par personne : même numéro, même nom et prénoms (dans
+// n'importe quel ordre, sans accents), même email ou même matricule.
+function duplicateOf_(s, students) {
+  var name = nameKey_(s.lastName, s.firstName);
+  var email = String(s.email || '').trim().toLowerCase();
+  var sid = String(s.studentId || '').replace(/\s+/g, '').toLowerCase();
+  var end = ' Une seule inscription par personne. Pour être à la fois filleul·e et parrain, choisis « Les deux ». En cas d\'erreur, contacte les organisateurs.';
+  for (var i = 0; i < students.length; i++) {
+    var x = students[i];
+    if (x.phone && x.phone === s.phone) return 'Ce numéro WhatsApp est déjà inscrit.' + end;
+    if (name && nameKey_(x.lastName, x.firstName) === name) return 'Une personne avec ce nom et ces prénoms est déjà inscrite.' + end;
+    if (email && String(x.email || '').trim().toLowerCase() === email) return 'Cette adresse email est déjà inscrite.' + end;
+    if (sid && String(x.studentId || '').replace(/\s+/g, '').toLowerCase() === sid) return 'Ce matricule est déjà inscrit.' + end;
+  }
+  return '';
+}
+
+function nameKey_(lastName, firstName) {
+  var words = (String(lastName || '') + ' ' + String(firstName || '')).toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(String);
+  return words.sort().join(' ');
 }
 
 function readSettings_() {
