@@ -156,3 +156,11 @@ test('renforts « autant que nécessaire » : répartition équitable et règles
   r.added.forEach(x => { parParrain[x.parrainId] = (parParrain[x.parrainId] || 0) + 1; });
   assert.deepStrictEqual(parParrain, { P1: 4, P2: 4 });
 });
+
+test('les filleul·es prioritaires (restés seuls à la vague précédente) passent en premier', () => {
+  const students = [p('P1', { capacity: 1, residence: 'Koumassi' }), f('OLD', { residence: 'Marcory' }), f('NEW', { residence: 'Koumassi' })];
+  const sans = M.matchAll(students, [], only('residence', 'same', 5), { extraSlots: 0 });
+  assert.deepStrictEqual(sans.added.map(x => x.filleulId), ['NEW']);
+  const avec = M.matchAll(students, [], only('residence', 'same', 5), { extraSlots: 0, priority: { OLD: true } });
+  assert.deepStrictEqual(avec.added.map(x => x.filleulId), ['OLD']);
+});

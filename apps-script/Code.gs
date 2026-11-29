@@ -63,6 +63,7 @@ function doPost(e) {
 }
 
 function register_(d) {
+  if (readSettings_().registrationsClosed) return { ok: false, error: 'Les inscriptions sont fermées pour le moment.' };
   // « both » : étudiant·e (souvent en L2) qui cherche un parrain et parraine à la fois.
   var role = ['parrain', 'both'].indexOf(d.role) !== -1 ? d.role : 'filleul';
   var s = {};

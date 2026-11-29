@@ -43,6 +43,10 @@
     mode:       { rule: 'same', weight: 2 }
   };
 
+  // Bonus des filleul·es prioritaires (ceux qui attendent depuis une vague précédente) :
+  // bien plus grand que n'importe quel score, mais bien plus petit que UNMATCHED.
+  var PRIORITY_BONUS = 1000;
+
   // Au-delà, les éléments en commun d'une liste ne rapportent plus de points.
   var LIST_CAP = 3;
   // Coût d'un filleul laissé sans binôme : domine tout score réel.
@@ -224,7 +228,8 @@
       var row = [];
       for (var j = 0; j < n; j++) {
         if (i >= free.length || j >= slots.length || !scores[i][j].ok) row.push(UNMATCHED);
-        else row.push(-scores[i][j].score + (options.slotPenalty || SLOT_PENALTY) * slots[j].rank);
+        else row.push(-scores[i][j].score + (options.slotPenalty || SLOT_PENALTY) * slots[j].rank
+          - (options.priority && options.priority[free[i].id] ? PRIORITY_BONUS : 0));
       }
       cost.push(row);
     }
@@ -255,7 +260,7 @@
    */
   function matchAll(students, existingPairs, settings, options) {
     options = options || {};
-    var first = match(students, existingPairs, settings, { reset: options.reset });
+    var first = match(students, existingPairs, settings, { reset: options.reset, priority: options.priority });
     var wanted = Number(options.extraSlots) || 0;
     // extraSlots < 0 : « autant que nécessaire », le bot augmente les renforts jusqu'à
     // ce que tout le monde ait un parrain (ou que seules les règles l'en empêchent).
@@ -264,7 +269,7 @@
     if (!first.unmatched.length || (!unlimited && !extra)) return first;
     var base = (options.reset ? [] : (existingPairs || [])).concat(first.added);
     function pass(bonus) {
-      var r = match(students, base, settings, { capacityBonus: bonus, slotPenalty: EXTRA_SLOT_PENALTY });
+      var r = match(students, base, settings, { capacityBonus: bonus, slotPenalty: EXTRA_SLOT_PENALTY, priority: options.priority });
       r.added.forEach(function (a) { a.extra = true; });
       return r;
     }
