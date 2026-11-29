@@ -12,6 +12,15 @@ Un formulaire d'inscription et un bot qui forment les binômes de parrainage ent
 - **Onglet Organisateurs** (`index.html#binomes`) : l'espace des organisateurs. Une barre de recherche filtre les binômes et les inscrits par nom ou par numéro de téléphone. On y trouve les réglages du bot, le nom de l'université et de la filière affichés sur le formulaire, et la liste des lycées proposés. On peut y lancer le bot, associer les étudiants à la main, retirer un inscrit et exporter en CSV. Pour chaque binôme, des boutons **WhatsApp parrain** et **WhatsApp filleul** ouvrent un message prêt à envoyer.
 - **Partager le formulaire** : affiche un QR code et le lien direct vers l'inscription.
 
+## Vagues d'inscription
+
+Dans l'onglet Organisateurs, le bloc **Vague d'inscription en cours** permet de :
+
+- **démarrer une nouvelle vague** (par exemple pour les étudiants qui ne s'étaient pas inscrits) : les inscriptions se rouvrent et le formulaire affiche « 2e vague » ;
+- **ouvrir ou fermer les inscriptions** : fermées, le formulaire affiche « Inscriptions fermées » et le script Google refuse les nouvelles inscriptions.
+
+Chaque inscrit et chaque binôme porte une étiquette « Vague 1 », « Vague 2 »… (déduite de sa date), et un filtre par vague s'ajoute à côté de la recherche. Pour une nouvelle vague, **Lancer le bot** garde les binômes déjà formés et n'associe que les nouveaux : les filleul·es de la nouvelle vague peuvent recevoir un parrain de la vague précédente qui a encore de la place (ou en renfort), et les nouveaux parrains peuvent prendre les filleul·es restés seuls. Les étiquettes « Binôme · Vague 2 » indiquent à qui envoyer les messages WhatsApp.
+
 ## Le bot d'appariement
 
 Tous les étudiants sont dans la même université et la même filière. Le bot les associe donc selon ces critères :
