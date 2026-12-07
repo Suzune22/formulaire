@@ -57,6 +57,10 @@ Le bot cherche la répartition qui donne **le meilleur score total** (algorithme
 
 **Quand il manque des parrains**, le réglage **Places de renfort** (« Autant que nécessaire » par défaut, ou de 0 à 10) permet au bot de confier des filleul·es supplémentaires aux parrains, uniquement pour ceux qui resteraient sans binôme. Les renforts sont répartis équitablement : chaque parrain en reçoit un de plus avant qu'un autre en reçoive deux. Ces parrains sont signalés « en renfort » dans l'espace organisateurs. Un organisateur peut aussi associer à la main un·e filleul·e à un parrain déjà complet.
 
+**Répartition équitable** : chaque parrain reçoit un·e filleul·e avant qu'un autre en reçoive deux ; la compatibilité ne sert qu'à départager.
+
+**Rééquilibrer à la main** : la section **Répartition par parrain** de l'onglet Organisateurs liste les parrains du plus chargé au moins chargé (« 3 sans filleul · 2 avec 3 ou plus »). Pour chaque filleul·e, le menu **Déplacer vers…** propose les autres parrains, les moins chargés d'abord ; les binômes impossibles (niveau, critères obligatoires) sont grisés. Le binôme déplacé est marqué « Parrain changé », avec un lien WhatsApp pour prévenir l'ancien parrain ; les autres binômes ne bougent pas, et l'onglet Résultats affiche aussitôt le nouveau parrain.
+
 - **Lancer le bot** : complète les binômes existants sans les modifier.
 - **Tout recalculer** : refait toute la répartition avec les réglages actuels.
 

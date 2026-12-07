@@ -164,3 +164,14 @@ test('les filleul·es prioritaires (restés seuls à la vague précédente) pass
   const avec = M.matchAll(students, [], only('residence', 'same', 5), { extraSlots: 0, priority: { OLD: true } });
   assert.deepStrictEqual(avec.added.map(x => x.filleulId), ['OLD']);
 });
+
+test('répartition équitable : chaque parrain reçoit un·e filleul·e avant qu\'un autre en reçoive deux', () => {
+  const students = [
+    p('P1', { capacity: 3, residence: 'Marcory', bac: 'D' }), p('P2', { capacity: 3, residence: 'Yopougon' }), p('P3', { capacity: 3, residence: 'Abobo' }),
+    f('F1', { residence: 'Marcory', bac: 'D' }), f('F2', { residence: 'Marcory', bac: 'D' }), f('F3', { residence: 'Marcory', bac: 'D' }),
+  ];
+  const r = M.matchAll(students, [], M.DEFAULT_SETTINGS, { extraSlots: 0 });
+  const parParrain = {};
+  r.added.forEach(x => { parParrain[x.parrainId] = (parParrain[x.parrainId] || 0) + 1; });
+  assert.deepStrictEqual(parParrain, { P1: 1, P2: 1, P3: 1 });
+});
