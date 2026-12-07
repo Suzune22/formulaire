@@ -15,7 +15,8 @@ var SHEET_SETTINGS = 'Reglages';
 var STUDENT_COLS = ['id', 'createdAt', 'role', 'lastName', 'firstName', 'phone', 'email', 'studentId', 'level', 'capacity',
   'residence', 'region', 'city', 'highschool', 'bac', 'languages', 'interests', 'mode', 'notes'];
 var LIST_COLS = ['languages', 'interests'];
-var PAIR_COLS = ['id', 'parrainId', 'filleulId', 'score', 'createdAt'];
+// movedAt / previousParrainId : renseignés quand un organisateur change le parrain d'un binôme.
+var PAIR_COLS = ['id', 'parrainId', 'filleulId', 'score', 'createdAt', 'movedAt', 'previousParrainId'];
 
 function doGet(e) {
   var p = (e && e.parameter) || {};
@@ -205,6 +206,8 @@ function readRows_(name, cols) {
 
 function writeRows_(name, cols, rows) {
   var sh = sheet_(name, cols);
+  // Les colonnes ajoutées après la création de l'onglet reçoivent aussi leur titre.
+  sh.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight('bold');
   var last = sh.getLastRow();
   if (last > 1) sh.getRange(2, 1, last - 1, cols.length).clearContent();
   if (!rows.length) return;

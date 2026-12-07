@@ -45,15 +45,16 @@
 
   // Bonus des filleul·es prioritaires (ceux qui attendent depuis une vague précédente) :
   // bien plus grand que n'importe quel score, mais bien plus petit que UNMATCHED.
-  var PRIORITY_BONUS = 1000;
+  var PRIORITY_BONUS = 100000;
 
   // Au-delà, les éléments en commun d'une liste ne rapportent plus de points.
   var LIST_CAP = 3;
   // Coût d'un filleul laissé sans binôme : domine tout score réel.
   var UNMATCHED = 1e6;
-  // Petite pénalité par place déjà occupée chez un parrain, pour répartir
-  // les filleul·es avant de remplir un même parrain. Reste sous 1 point.
-  var SLOT_PENALTY = 0.1;
+  // Pénalité par place déjà occupée chez un parrain : supérieure à tout score de
+  // compatibilité (au plus ~120 points), pour que chaque parrain reçoive un·e
+  // filleul·e avant qu'un autre en reçoive deux. La compatibilité départage ensuite.
+  var SLOT_PENALTY = 500;
 
   function norm(s) {
     return String(s == null ? '' : s).toLowerCase().normalize('NFD')
@@ -249,7 +250,7 @@
 
   // Plus forte pénalité par place pour les renforts : on répartit les filleul·es en trop
   // équitablement (chaque parrain en reçoit un de plus avant qu'un autre en reçoive deux).
-  var EXTRA_SLOT_PENALTY = 20;
+  var EXTRA_SLOT_PENALTY = SLOT_PENALTY;
   // Nombre maximal de filleul·es par parrain, renforts compris.
   var MAX_PER_PARRAIN = 50;
 
